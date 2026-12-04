@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Lab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233A2FB5'/%3E%3Cg fill='%23fff'%3E%3Cpath id='q' d='M14 8.5C9 10 6.5 14 6.5 19A4 4 0 1 0 10.5 15C10.6 12.6 11.9 11 14.6 10Z'/%3E%3Cpath d='M25.5 8.5C20.5 10 18 14 18 19A4 4 0 1 0 22 15C22.1 12.6 23.4 11 26.1 10Z'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #ECF0EC; --surface: #FBFCFA; --ink: #17211C; --muted: #5C6962; --line: #D3DAD4;
+    --action: #3A2FB5; --action-ink: #FFFFFF; --soft: #E2E8E3; --warn: #9A3412; --fam-l: 42%;
+    --ui: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+    --read: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #111614; --surface: #19201D; --ink: #E7EDE9; --muted: #94A19A; --line: #2B3531;
+      --action: #A39BFF; --action-ink: #14122E; --soft: #222B27; --warn: #FDBA74; --fam-l: 64%;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--ui); }
+  button, select, textarea, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
+  .top { display: flex; align-items: baseline; gap: 2rem; padding: .7rem 1.5rem; border-bottom: 1px solid var(--line); }
+  .top h1 { margin: 0; font: 600 1.35rem/1 var(--read); letter-spacing: -.01em; }
+  .top nav { display: flex; gap: .25rem; }
+  .top nav button { background: none; border: 0; padding: .35rem .7rem; border-radius: 6px; color: var(--muted); }
+  .top nav button[aria-current="page"] { background: var(--soft); color: var(--ink); font-weight: 600; }
+
+  .layout { display: grid; grid-template-columns: 21rem minmax(0, 1fr); height: calc(100% - 3.1rem); }
+  .shelf { overflow-y: auto; border-right: 1px solid var(--line); padding: .5rem .75rem 3rem; }
+  .shelf h2 { font: 600 .8rem/1.2 var(--ui); color: var(--muted); margin: 1.3rem .5rem .4rem; display: flex; align-items: center; gap: .5rem; }
+  .swatch { width: .7rem; height: .7rem; border-radius: 50%; background: hsl(var(--h) 52% var(--fam-l)); flex: none; }
+  .style { display: grid; grid-template-columns: 4px 1fr auto; gap: 0 .65rem; width: 100%; text-align: left; background: none;
+           border: 0; border-radius: 6px; padding: .45rem .5rem .45rem 0; align-items: start; }
+  .style:hover { background: var(--soft); }
+  .style .spine { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; background: hsl(var(--h) 52% var(--fam-l)); opacity: .35; }
+  .style.used .spine { opacity: 1; }
+  .style .name { font-weight: 600; }
+  .style .sum { grid-column: 2; color: var(--muted); font-size: .85rem; line-height: 1.3;
+                display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .style .score { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .85rem; color: var(--muted); }
+  .style.busy .name::after { content: " writing"; font-weight: 400; color: var(--muted); font-size: .85rem; }
+
+  main { overflow-y: auto; padding: 1.5rem 2rem 6rem; }
+  .col { max-width: 47rem; margin: 0 auto; }
+  textarea#q { width: 100%; min-height: 4.6rem; resize: vertical; padding: .8rem 1rem; border: 1px solid var(--line);
+               border-radius: 8px; background: var(--surface); font: 1.15rem/1.4 var(--read); }
+  .dials { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; margin: .8rem 0 0; }
+  .dials label { display: flex; flex-direction: column; gap: .15rem; font-size: .8rem; color: var(--muted); }
+  .dials select { padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); max-width: 15rem; }
+  .hint { color: var(--muted); margin: 1.4rem 0; max-width: 38rem; }
+
+  .answer { background: var(--surface); border: 1px solid var(--line); border-left: 6px solid hsl(var(--h) 52% var(--fam-l));
+            border-radius: 4px 10px 10px 4px; margin: 1.6rem 0; }
+  .answer header { display: flex; justify-content: space-between; gap: 1rem; padding: .9rem 1.4rem .2rem; align-items: baseline; }
+  .answer header h3 { margin: 0; font: 600 1.05rem/1.25 var(--ui); }
+  .answer header .src { color: var(--muted); font-size: .85rem; }
+  .answer header .src a { color: inherit; }
+  .answer .meta { color: var(--muted); font-size: .85rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .answer .meta span + span { margin-left: .9rem; }
+  .body { padding: .4rem 1.4rem 1rem; font: 1.16rem/1.62 var(--read); overflow-wrap: break-word; }
+  .body > :first-child { margin-top: .4rem; }
+  .body p { margin: .9em 0; }
+  .body h2, .body h3, .body h4, .body h5 { font-family: var(--ui); line-height: 1.25; margin: 1.5em 0 .4em; }
+  .body h2 { font-size: 1.3rem; } .body h3 { font-size: 1.12rem; } .body h4, .body h5 { font-size: 1rem; }
+  .body ul, .body ol { padding-left: 1.4em; margin: .8em 0; } .body li { margin: .3em 0; }
+  .body blockquote { margin: 1em 0; padding: 0 0 0 1em; border-left: 3px solid var(--line); color: var(--muted); }
+  .body code { font: .88em ui-monospace, Menlo, monospace; background: var(--soft); padding: .08em .3em; border-radius: 4px; }
+  .body pre { background: var(--soft); padding: .8rem 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.4; }
+  .body pre code { background: none; padding: 0; }
+  .body table { border-collapse: collapse; font: .95rem/1.4 var(--ui); margin: 1em 0; display: block; overflow-x: auto; }
+  .body th, .body td { border-bottom: 1px solid var(--line); padding: .35rem .8rem .35rem 0; text-align: left; vertical-align: top; }
+  .body hr { border: 0; border-top: 1px solid var(--line); margin: 1.6em 0; }
+  .body a { color: var(--action); }
+  .status { color: var(--muted); font: italic 1rem var(--read); padding: .4rem 1.4rem 1rem; }
+  .problem { color: var(--warn); padding: .4rem 1.4rem 1rem; }
+
+  .foot { border-top: 1px solid var(--line); padding: .8rem 1.4rem 1rem; }
+  .rate { display: grid; grid-template-columns: 10.5rem 1fr; gap: .3rem .8rem; align-items: center; }
+  .rate .dim { font-size: .9rem; } .rate .dim small { display: none; }
+  .pips { display: flex; gap: 3px; }
+  .pips button { flex: 1; max-width: 2.3rem; height: 1.7rem; border: 1px solid var(--line); background: none; border-radius: 4px;
+                 font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; padding: 0; }
+  .pips button:hover { border-color: var(--ink); color: var(--ink); }
+  .pips button.below { background: var(--soft); }
+  .pips button.on { background: var(--ink); border-color: var(--ink); color: var(--surface); font-weight: 600; }
+  .rate-q { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; min-height: 4.4em; margin-top: .3rem; }
+  .foot-row { display: flex; gap: .6rem; align-items: center; margin-top: .7rem; flex-wrap: wrap; }
+  .foot-row input { flex: 1; min-width: 12rem; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  .overall { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 5.5rem; }
+  .quiet { background: none; border: 1px solid var(--line); border-radius: 6px; padding: .3rem .7rem; color: var(--muted); }
+  .quiet:hover { color: var(--ink); border-color: var(--ink); }
+  details.rules { margin-top: .7rem; } details.rules summary { color: var(--muted); cursor: pointer; font-size: .9rem; }
+  details.rules pre { white-space: pre-wrap; font: .82rem/1.45 ui-monospace, Menlo, monospace; background: var(--soft);
+                      padding: .8rem 1rem; border-radius: 6px; max-height: 22rem; overflow: auto; }
+
+  table.board { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  table.board th, table.board td { padding: .45rem .6rem; border-bottom: 1px solid var(--line); text-align: right; }
+  table.board th:first-child, table.board td:first-child, table.board th:nth-child(2), table.board td:nth-child(2) { text-align: left; }
+  table.board th { font-weight: 600; font-size: .85rem; color: var(--muted); vertical-align: bottom; }
+  table.board th button { background: none; border: 0; padding: 0; font-weight: inherit; color: inherit; text-align: inherit; }
+  table.board th[aria-sort] button { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  table.board td .swatch { display: inline-block; margin-right: .5rem; }
+  .past { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line);
+          border-radius: 8px; padding: .8rem 1rem; margin: .6rem 0; }
+  .past:hover { border-color: var(--ink); }
+  .past .ask { font: 1.05rem/1.35 var(--read); }
+  .past .info { color: var(--muted); font-size: .85rem; margin-top: .25rem; }
+  .style.open { background: var(--soft); }
+  .editor-title { font: 600 1.55rem/1.2 var(--read); margin: 0 0 .2rem; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem 1rem; margin: 1.2rem 0 .4rem; }
+  .fields label, .piece-head label { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; color: var(--muted); }
+  .fields .wide-field { grid-column: 1 / -1; }
+  .fields input, .piece input, .piece textarea { padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  .piece { margin: 1.6rem 0; }
+  .piece-head { display: flex; gap: .8rem; align-items: end; margin-bottom: .4rem; }
+  .piece-head label { flex: 1; }
+  .piece-head h3 { flex: 1; margin: 0; font: 600 1rem/1.3 var(--ui); }
+  .piece-head .count { color: var(--muted); font-size: .85rem; white-space: nowrap; padding-bottom: .45rem; font-variant-numeric: tabular-nums; }
+  .piece textarea { display: block; width: 100%; resize: vertical; font: 1.02rem/1.55 var(--read); min-height: 5rem; }
+  .piece textarea[readonly] { background: var(--soft); }
+  .note { color: var(--muted); font-size: .85rem; margin: .35rem 0 0; }
+  .actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; position: sticky; bottom: -5.5rem; margin: 1.5rem 0 0;
+             padding: .8rem 0; background: var(--paper); border-top: 1px solid var(--line); }
+  .primary { background: var(--action); color: var(--action-ink); border: 1px solid var(--action); border-radius: 6px; padding: .3rem .9rem; font-weight: 600; }
+  .primary:disabled, .quiet:disabled { opacity: .4; cursor: default; }
+  .wide { max-width: 70rem; margin: 0 auto; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; height: auto; }
+    .shelf { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
+    main { padding: 1rem; }
+    .actions { bottom: -1rem; }
+    .rate { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Voice Lab</h1>
+  <nav aria-label="Views">
+    <button data-view="ask">Ask</button>
+    <button data-view="styles">Styles</button>
+    <button data-view="scores">Scoreboard</button>
+    <button data-view="history">Past questions</button>
+  </nav>
+</header>
+<div class="layout">
+  <aside class="shelf" id="shelf" aria-label="Styles"></aside>
+  <main>
+    <section id="view-ask" class="col">
+      <textarea id="q" placeholder="Ask something. For example: Explain how the East–West Schism came to be." aria-label="Your question"></textarea>
+      <div class="dials">
+        <label>Project <select id="project"></select></label>
+        <label>Length <select id="length">
+          <option value="">The style decides</option><option value="50">About 50 words</option><option value="150">About 150 words</option>
+          <option value="500">About 500 words</option><option value="1500">About 1,500 words</option><option value="5000">About 5,000 words</option>
+        </select></label>
+        <label>Reader <select id="reader">
+          <option value="">The style decides</option><option value="child">A ten-year-old</option>
+          <option value="newcomer">New to the subject</option><option value="expert">Works in the field</option>
+        </select></label>
+        <label>Model <select id="model"></select></label>
+        <label>Starting prompt <select id="harness">
+          <option value="clean">The style alone</option><option value="claude-code">Claude Code's own, plus the style</option>
+        </select></label>
+      </div>
+      <p class="hint" id="hint"></p>
+      <div id="thread"></div>
+    </section>
+    <section id="view-styles" class="col" hidden></section>
+    <section id="view-scores" class="wide" hidden></section>
+    <section id="view-history" class="col" hidden></section>
+  </main>
+</div>
+
+<script>
+const $ = (sel, el = document) => el.querySelector(sel);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v; else if (k === 'html') n.innerHTML = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+  return n;
+};
+const state = { cfg: null, view: 'ask', pending: [], edit: null, sort: { key: 'overall', dir: -1 } };
+const FRAME = '__frame';
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+const DIALS = ['project', 'length', 'reader', 'model', 'harness'];
+
+/* ---------- markdown, small and safe: escape first, then a few block and inline rules ---------- */
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function inline(s) {
+  s = esc(s);
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (m, c) => { codes.push(c); return '\u0001' + (codes.length - 1) + '\u0001'; });
+  s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/__(.+?)__/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*\w])\*([^*\s](?:[^*]*?[^*\s])?)\*(?!\w)/g, '$1<em>$2</em>');
+  s = s.replace(/(^|[^_\w])_([^_\s](?:[^_]*?[^_\s])?)_(?!\w)/g, '$1<em>$2</em>');
+  return s.replace(/\u0001(\d+)\u0001/g, (m, i) => '<code>' + codes[i] + '</code>');
+}
+const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+function md(src) {
+  const lines = src.replace(/\r/g, '').split('\n');
+  const out = [];
+  let i = 0;
+  const blockStart = l => /^(#{1,6}\s|```|>|\s*([-*+]|\d+[.)])\s+)/.test(l) || /^\s*([-*_])(\s*\1){2,}\s*$/.test(l);
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (line.startsWith('```')) {
+      const buf = []; i++;
+      while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]);
+      i++; out.push('<pre><code>' + esc(buf.join('\n')) + '</code></pre>'); continue;
+    }
+    const h = line.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+    if (h) { const lvl = Math.min(h[1].length + 1, 5); out.push(`<h${lvl}>${inline(h[2])}</h${lvl}>`); i++; continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+    if (line.startsWith('>')) {
+      const buf = [];
+      while (i < lines.length && lines[i].startsWith('>')) buf.push(lines[i++].replace(/^>\s?/, ''));
+      out.push('<blockquote>' + md(buf.join('\n')) + '</blockquote>'); continue;
+    }
+    if (line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+      const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
+      let t = '<table><thead><tr>' + cells(line).map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) t += '<tr>' + cells(lines[i++]).map(c => `<td>${c}</td>`).join('') + '</tr>';
+      out.push(t + '</tbody></table>'); continue;
+    }
+    const first = line.match(LIST);
+    if (first) {
+      const base = first[1].length, ordered = /\d/.test(first[2]), items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(LIST);
+        if (m && m[1].length <= base) { if (m[1].length < base) break; items.push({ text: m[3], kids: [] }); i++; }
+        else if (lines[i].trim() && /^\s+/.test(lines[i])) { items[items.length - 1].kids.push(lines[i].slice(base + 2)); i++; }
+        else if (!lines[i].trim() && i + 1 < lines.length && (LIST.test(lines[i + 1]) || /^\s+\S/.test(lines[i + 1]))) i++;
+        else break;
+      }
+      const tag = ordered ? 'ol' : 'ul';
+      out.push(`<${tag}>` + items.map(it => '<li>' + inline(it.text) + (it.kids.length ? md(it.kids.join('\n')) : '') + '</li>').join('') + `</${tag}>`);
+      continue;
+    }
+    const buf = [line]; i++;
+    while (i < lines.length && lines[i].trim() && !blockStart(lines[i])) buf.push(lines[i++]);
+    out.push('<p>' + buf.map(inline).join('<br>') + '</p>');
+  }
+  return out.join('\n');
+}
+
+/* ---------- data helpers ---------- */
+const families = () => [...new Set(state.cfg.styles.map(s => s.family))];
+const hue = family => Math.round((families().indexOf(family) * 137.5 + 205) % 360);
+const styleOf = id => state.cfg.styles.find(s => s.id === id);
+const mean = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+function overall(answerId) {
+  const r = state.cfg.ratings[answerId];
+  return r ? mean(Object.values(r.scores)) : null;
+}
+function styleStats(id) {
+  const mine = state.cfg.answers.filter(a => a.style === id);
+  const rated = mine.filter(a => overall(a.id) != null);
+  const dims = {};
+  for (const d of state.cfg.dimensions) dims[d.id] = mean(rated.map(a => state.cfg.ratings[a.id].scores[d.id]).filter(v => v != null));
+  return { answers: mine.length, rated: rated.length, dims, overall: mean(rated.map(a => overall(a.id))) };
+}
+const fmt = v => v == null ? '' : v.toFixed(1);
+const current = () => ({ question: $('#q').value.trim(), project: $('#project').value });
+const inThread = a => { const c = current(); return a.question === c.question && (a.project || '') === c.project; };
+
+/* ---------- the shelf of styles ---------- */
+function renderShelf() {
+  const shelf = $('#shelf');
+  shelf.replaceChildren();
+  const used = new Set(state.cfg.answers.filter(inThread).map(a => a.style));
+  const busy = new Set(state.pending.filter(inThread).map(p => p.style));
+  const editing = state.view === 'styles';
+  if (editing) shelf.append(el('h2', {}, 'Around every style'), el('button', { class: 'style' + (state.edit?.id === FRAME ? ' open' : ''), onclick: () => openStyle(FRAME) },
+    el('span', {}), el('span', { class: 'name' }, 'The frame'), el('span', {}), el('span', { class: 'sum' }, 'What Claude is told whichever style you pick: one reply, how to use a project, the length and reader dials.')));
+  for (const family of families()) {
+    shelf.append(el('h2', { style: `--h:${hue(family)}` }, el('span', { class: 'swatch' }), family));
+    for (const s of state.cfg.styles.filter(x => x.family === family)) {
+      const st = styleStats(s.id);
+      shelf.append(el('button', {
+        class: 'style' + (used.has(s.id) ? ' used' : '') + (busy.has(s.id) ? ' busy' : '') + (editing && state.edit?.id === s.id ? ' open' : ''), style: `--h:${hue(family)}`,
+        title: s.summary, onclick: () => state.view === 'styles' ? openStyle(s.id) : ask(s.id),
+      }, el('span', { class: 'spine' }), el('span', { class: 'name' }, s.name),
+         el('span', { class: 'score', title: st.rated ? `Average of ${st.rated} rated answers` : '' }, fmt(st.overall)),
+         el('span', { class: 'sum' }, s.summary)));
+    }
+  }
+}
+
+/* ---------- the thread of answers ---------- */
+function renderThread() {
+  const c = current();
+  const done = state.cfg.answers.filter(inThread);
+  const waiting = state.pending.filter(inThread);
+  $('#hint').textContent = !c.question
+    ? 'Write a question, then pick a style from the shelf. Every answer comes from a fresh session, so one answer never colours the next.'
+    : done.length + waiting.length ? '' : 'Pick a style from the shelf to get the first answer.';
+  const thread = $('#thread');
+  thread.replaceChildren(...done.map(answerCard), ...waiting.map(pendingCard));
+  if (done.length && !waiting.length) thread.append(el('p', { class: 'hint' }, 'Pick another style to hear the same question differently.'));
+  renderShelf();
+}
+function cardHead(a, extra) {
+  const s = styleOf(a.style) || { name: a.style_name || a.style, family: a.family || 'Other', source: '', url: '' };
+  const src = s.source ? (/^https?:\/\//i.test(s.url || '') ? el('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.source) : s.source) : null;
+  return el('header', {},
+    el('div', {}, el('h3', {}, s.name), el('div', { class: 'src' }, s.family, src ? ', after ' : '', src)),
+    el('div', { class: 'meta' }, extra));
+}
+function answerCard(a) {
+  const s = styleOf(a.style);
+  const dial = [a.length && `about ${Number(a.length).toLocaleString()} words asked`, a.reader && `reader: ${$('#reader').querySelector(`[value="${a.reader}"]`)?.textContent.toLowerCase()}`,
+                a.harness === 'claude-code' && "on Claude Code's prompt"].filter(Boolean);
+  const card = el('article', { class: 'answer', style: `--h:${hue(a.family)}` },
+    cardHead(a, [el('span', {}, `${a.words.toLocaleString()} words`), el('span', {}, `${Math.round(a.seconds)} s`), el('span', {}, a.model)]),
+    dial.length ? el('div', { class: 'status' }, dial.join(', ')) : null,
+    el('div', { class: 'body', html: md(a.text) }));
+  const rating = state.cfg.ratings[a.id] || { scores: {}, note: '' };
+  const hintLine = el('div', { class: 'rate-q' });
+  const total = el('span', { class: 'overall' });
+  const paint = () => {
+    for (const row of card.querySelectorAll('.pips')) {
+      const v = rating.scores[row.dataset.dim];
+      row.querySelectorAll('button').forEach((b, i) => { b.className = v == null ? '' : i + 1 === v ? 'on' : i + 1 < v ? 'below' : ''; b.setAttribute('aria-pressed', i + 1 === v); });
+    }
+    const o = mean(Object.values(rating.scores));
+    total.textContent = o == null ? '' : `Overall ${o.toFixed(1)}`;
+  };
+  const save = () => {
+    state.cfg.ratings[a.id] = rating;
+    fetch('/api/rate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer_id: a.id, scores: rating.scores, note: rating.note }) });
+    paint(); renderShelf();
+  };
+  const explain = d => hintLine.replaceChildren(d.question, el('br'), el('strong', {}, 'Low: '), d.low || '', el('br'), el('strong', {}, 'High: '), d.high || '');
+  const rate = el('div', { class: 'rate' });
+  for (const d of state.cfg.dimensions) {
+    rate.append(el('div', { class: 'dim' }, d.name),
+      el('div', { class: 'pips', 'data-dim': d.id, role: 'group', 'aria-label': d.name, onmouseenter: () => explain(d), onmouseleave: () => hintLine.replaceChildren() },
+        Array.from({ length: 10 }, (_, i) => el('button', { onfocus: () => explain(d), onclick: () => { rating.scores[d.id] = rating.scores[d.id] === i + 1 ? undefined : i + 1; if (rating.scores[d.id] === undefined) delete rating.scores[d.id]; save(); } }, String(i + 1)))));
+  }
+  rate.append(hintLine);
+  const note = el('input', { type: 'text', placeholder: 'A note to yourself about this answer', value: rating.note || '', 'aria-label': 'Note', onchange: e => { rating.note = e.target.value; save(); } });
+  const copy = el('button', { class: 'quiet', onclick: () => navigator.clipboard.writeText(a.text).then(() => { copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy answer', 1200); }) }, 'Copy answer');
+  const changed = s && a.style_hash && a.style_hash !== s.hash;
+  const rules = el('pre', {}, changed ? '' : (s && s.text) || 'None. This is the model writing with no style instructions.');
+  const loadOld = ev => { if (changed && ev.target.open && !rules.textContent) fetch('/api/version?hash=' + a.style_hash).then(r => r.json()).then(d => { rules.textContent = d.text || d.error || 'None.'; }); };
+  card.append(el('div', { class: 'foot' }, rate,
+    el('div', { class: 'foot-row' }, total, note, copy, s ? el('button', { class: 'quiet', onclick: () => openStyle(s.id) }, 'Open this style') : null),
+    s ? el('details', { class: 'rules', ontoggle: loadOld }, el('summary', {}, changed ? 'The instructions this answer was written with (the style has changed since)' : 'The instructions behind this style'), rules) : null));
+  paint();
+  return card;
+}
+function pendingCard(p) {
+  const card = el('article', { class: 'answer', style: `--h:${hue(p.family)}` },
+    cardHead(p, el('button', { class: 'quiet', onclick: () => p.controller.abort() }, 'Stop')));
+  p.statusEl = el('div', { class: 'status' }, p.status);
+  p.bodyEl = el('div', { class: 'body', html: md(p.text) });
+  card.append(p.statusEl, p.bodyEl);
+  if (p.error) card.append(el('div', { class: 'problem' }, p.error), el('div', { class: 'foot' },
+    el('button', { class: 'quiet', onclick: () => { drop(p); ask(p.style); } }, 'Try again'), ' ',
+    el('button', { class: 'quiet', onclick: () => { drop(p); renderThread(); } }, 'Dismiss')));
+  return card;
+}
+const drop = p => { state.pending = state.pending.filter(x => x !== p); };
+
+async function ask(styleId) {
+  const c = current();
+  if (!c.question) { $('#q').focus(); $('#hint').textContent = 'Write a question first.'; return; }
+  const s = styleOf(styleId);
+  const p = { style: styleId, family: s.family, question: c.question, project: c.project, text: '', status: 'Starting a fresh session', controller: new AbortController() };
+  state.pending.push(p);
+  if (state.view !== 'ask') show('ask');
+  renderThread();
+  p.bodyEl.closest('.answer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  let dirty = false;
+  const paint = () => { dirty = false; if (p.bodyEl) { p.bodyEl.innerHTML = md(p.text); p.statusEl.textContent = p.status; } };
+  const touch = () => { if (!dirty) { dirty = true; requestAnimationFrame(paint); } };
+  try {
+    const res = await fetch('/api/ask', { method: 'POST', signal: p.controller.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: c.question, style: styleId, project: c.project, length: $('#length').value, reader: $('#reader').value, model: $('#model').value, harness: $('#harness').value }) });
+    if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error || `The server answered ${res.status}.`);
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buf = '', finished = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let cut;
+      while ((cut = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, cut); buf = buf.slice(cut + 2);
+        const name = (block.match(/^event: (.*)$/m) || [])[1], data = JSON.parse((block.match(/^data: (.*)$/m) || [, '{}'])[1]);
+        if (name === 'delta') { p.text += data.text; p.status = ''; touch(); }
+        else if (name === 'status') { p.status = data.text; touch(); }
+        else if (name === 'reset') { p.text = ''; touch(); }
+        else if (name === 'error') { p.error = `Claude Code did not answer: ${data.message}`; finished = true; }
+        else if (name === 'done') { state.cfg.answers.push(data); drop(p); finished = true; }
+      }
+    }
+    if (!finished) p.error = 'The answer stopped before it was finished.';
+  } catch (err) {
+    if (err.name === 'AbortError') drop(p); else p.error = err.message.includes('fetch') ? 'The Voice Lab server is not reachable. Start it again with: python3 server.py' : err.message;
+  }
+  p.status = '';
+  renderThread();
+}
+
+/* ---------- reading and changing a style, piece by piece ---------- */
+function openStyle(id) {
+  if (state.edit && state.edit.dirty && !confirm('Discard your unsaved changes?')) return;
+  const src = id === FRAME ? null : styleOf(id);
+  state.edit = { id, dirty: false, note: '',
+    meta: src ? { name: src.name, family: src.family, summary: src.summary, source: src.source, url: src.url } : null,
+    pieces: (src ? src.pieces : state.cfg.frame).map(p => ({ ...p })) };
+  if (state.view !== 'styles') show('styles'); else { renderEditor(); renderShelf(); }
+}
+function renderEditor() {
+  const e = state.edit, isFrame = e.id === FRAME;
+  const words = t => (t.trim() ? t.trim().split(/\s+/).length : 0).toLocaleString() + ' words';
+  const save = el('button', { class: 'primary', disabled: !e.dirty, onclick: () => saveEdit(false) }, 'Save changes');
+  const undo = el('button', { class: 'quiet', disabled: !e.dirty, onclick: () => { e.dirty = false; openStyle(e.id); } }, 'Undo my changes');
+  const status = el('span', { class: 'note' }, e.dirty ? 'Not saved yet' : e.note);
+  const touch = () => { e.dirty = true; save.disabled = undo.disabled = false; status.textContent = 'Not saved yet'; };
+  const kids = [el('h2', { class: 'editor-title' }, isFrame ? 'The frame around every style' : e.meta.name),
+    el('p', { class: 'hint' }, isFrame
+      ? 'What the tool tells Claude around whichever style you pick. Only the pieces that apply are sent: the project piece when a project is picked, a dial piece when that dial is set. {project} and {words} are filled in for you.'
+      : 'Everything Claude is told for this style, piece by piece. Only the text of the pieces is sent. A piece\'s title is a label for you.')];
+  if (!isFrame) {
+    const field = (key, label, wide) => el('label', { class: wide ? 'wide-field' : '' }, label,
+      el('input', { type: 'text', value: e.meta[key], list: key === 'family' ? 'families' : null, oninput: ev => { e.meta[key] = ev.target.value; touch(); } }));
+    kids.push(el('div', { class: 'fields' }, field('name', 'Name'), field('family', 'Family'), field('summary', 'One-line summary', true), field('source', 'After (the source)'), field('url', 'Link to the source')),
+      el('datalist', { id: 'families' }, families().map(f => el('option', { value: f }))));
+  }
+  const areas = [];
+  e.pieces.forEach((p, i) => {
+    const count = el('span', { class: 'count' }, words(p.text));
+    const area = el('textarea', { readonly: p.file ? '' : null, 'aria-label': p.title, oninput: ev => { p.text = ev.target.value; count.textContent = words(p.text); touch(); } });
+    area.value = p.text; areas.push(area);
+    const head = isFrame || p.file
+      ? el('div', { class: 'piece-head' }, el('h3', {}, p.title), count)
+      : el('div', { class: 'piece-head' }, el('label', {}, 'Piece', el('input', { type: 'text', value: p.title, oninput: ev => { p.title = ev.target.value; touch(); } })), count,
+          el('button', { class: 'quiet', onclick: () => { e.pieces.splice(i, 1); e.dirty = true; renderEditor(); } }, 'Remove'));
+    kids.push(el('section', { class: 'piece' }, head, area, p.file ? el('p', { class: 'note' },
+      `Read live from ${p.file}. This is one of your real rules files, so it cannot be changed from here. "Save as a new style" makes a copy you can change.`) : null));
+  });
+  if (!isFrame && !e.pieces.length) kids.push(el('p', { class: 'hint' }, 'This style has no instructions: it is the model writing as it would by default.'));
+  if (!isFrame) kids.push(el('button', { class: 'quiet', onclick: () => { e.pieces.push({ title: 'New piece', text: '' }); e.dirty = true; renderEditor(); } }, 'Add a piece'));
+  kids.push(el('div', { class: 'actions' }, save, isFrame ? null : el('button', { class: 'quiet', onclick: () => saveEdit(true) }, 'Save as a new style'), undo, status));
+  if (!isFrame) {
+    const whole = el('pre', {}, '');
+    kids.push(el('details', { class: 'rules', ontoggle: async ev => { if (!ev.target.open) return; whole.textContent = 'Loading';
+        const r = await post('/api/preview', { style: e.id, project: $('#project').value, length: $('#length').value, reader: $('#reader').value }); whole.textContent = r.prompt || r.error; } },
+      el('summary', {}, 'Everything Claude receives with this style'),
+      el('p', { class: 'note' }, 'As last saved, with the project, length and reader currently set on the Ask page.'), whole));
+  }
+  $('#view-styles').replaceChildren(...kids);
+  requestAnimationFrame(() => areas.forEach(a => { a.style.height = Math.min(a.scrollHeight + 6, 560) + 'px'; }));
+}
+async function saveEdit(asNew) {
+  const e = state.edit;
+  const r = e.id === FRAME ? await post('/api/frame', { pieces: e.pieces }) : await post('/api/style', { id: e.id, as_new: asNew, meta: e.meta, pieces: e.pieces });
+  if (r.error) { alertLine(`Not saved: ${r.error}`); return; }
+  const fresh = await (await fetch('/api/state')).json();
+  state.cfg.styles = fresh.styles; state.cfg.frame = fresh.frame;
+  e.dirty = false;
+  openStyle(r.id || e.id);
+  state.edit.note = asNew ? 'Saved as a new style' : 'Saved';
+  renderEditor(); renderShelf();
+}
+const alertLine = text => { const n = document.querySelector('.actions .note'); if (n) n.textContent = text; };
+
+/* ---------- scoreboard and past questions ---------- */
+function renderScores() {
+  const dims = state.cfg.dimensions;
+  const rows = state.cfg.styles.map(s => ({ s, ...styleStats(s.id) }));
+  const val = (r, key) => key === 'name' ? r.s.name.toLowerCase() : key === 'family' ? r.s.family.toLowerCase() : key === 'answers' ? r.answers : key === 'rated' ? r.rated : key === 'overall' ? r.overall : r.dims[key];
+  const { key, dir } = state.sort;
+  rows.sort((a, b) => { const x = val(a, key), y = val(b, key); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  const head = (k, label, title) => el('th', { 'aria-sort': key === k ? (dir > 0 ? 'ascending' : 'descending') : false, title },
+    el('button', { onclick: () => { state.sort = { key: k, dir: key === k ? -dir : (k === 'name' || k === 'family' ? 1 : -1) }; renderScores(); } }, label));
+  const table = el('table', { class: 'board' },
+    el('thead', {}, el('tr', {}, head('name', 'Style'), head('family', 'Family'), head('answers', 'Answers'), head('rated', 'Rated'),
+      dims.map(d => head(d.id, d.name, d.question)), head('overall', 'Overall'))),
+    el('tbody', {}, rows.map(r => el('tr', {}, el('td', { style: `--h:${hue(r.s.family)}` }, el('span', { class: 'swatch' }), r.s.name), el('td', {}, r.s.family),
+      el('td', {}, String(r.answers || '')), el('td', {}, String(r.rated || '')), dims.map(d => el('td', {}, fmt(r.dims[d.id]))), el('td', {}, el('strong', {}, fmt(r.overall)))))));
+  const any = rows.some(r => r.rated);
+  $('#view-scores').replaceChildren(any ? '' : el('p', { class: 'hint' }, 'No ratings yet. Rate a few answers and the styles line up here by how much you liked them.'), table);
+}
+function renderHistory() {
+  const groups = new Map();
+  for (const a of state.cfg.answers) {
+    const k = a.question + '\u0000' + (a.project || '');
+    const g = groups.get(k) || { question: a.question, project: a.project || '', n: 0, rated: 0, ts: a.ts };
+    g.n++; if (overall(a.id) != null) g.rated++; if (a.ts > g.ts) g.ts = a.ts;
+    groups.set(k, g);
+  }
+  const list = [...groups.values()].sort((a, b) => b.ts.localeCompare(a.ts));
+  $('#view-history').replaceChildren(...(list.length ? list.map(g => el('button', { class: 'past', onclick: () => { $('#q').value = g.question; $('#project').value = g.project; remember(); show('ask'); } },
+    el('div', { class: 'ask' }, g.question),
+    el('div', { class: 'info' }, `${g.project || 'No project'}, ${g.n} ${g.n === 1 ? 'answer' : 'answers'}, ${g.rated} rated, ${new Date(g.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`)))
+    : [el('p', { class: 'hint' }, 'Nothing asked yet. Questions you ask are kept here with all their answers.')]));
+}
+
+/* ---------- wiring ---------- */
+function show(view) {
+  state.view = view;
+  for (const v of ['ask', 'styles', 'scores', 'history']) $('#view-' + v).hidden = v !== view;
+  document.querySelectorAll('.top nav button').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (view === 'styles' && !state.edit) return openStyle(state.cfg.styles[0].id);
+  if (view === 'ask') renderThread(); else if (view === 'styles') renderEditor(); else if (view === 'scores') renderScores(); else renderHistory();
+  renderShelf();
+}
+function remember() {
+  const saved = { q: $('#q').value };
+  for (const d of DIALS) saved[d] = $('#' + d).value;
+  localStorage.setItem('voice-lab', JSON.stringify(saved));
+}
+async function start() {
+  state.cfg = await (await fetch('/api/state')).json();
+  $('#project').replaceChildren(el('option', { value: '' }, 'No project, a general question'), ...state.cfg.projects.map(p => el('option', { value: p }, p)));
+  $('#model').replaceChildren(...state.cfg.models.map(m => el('option', { value: m }, m[0].toUpperCase() + m.slice(1))));
+  const saved = JSON.parse(localStorage.getItem('voice-lab') || '{}');
+  if (saved.q) $('#q').value = saved.q;
+  for (const d of DIALS) if (saved[d] != null && $('#' + d).querySelector(`[value="${CSS.escape(saved[d])}"]`)) $('#' + d).value = saved[d];
+  $('#q').addEventListener('input', () => { remember(); renderThread(); });
+  for (const d of DIALS) $('#' + d).addEventListener('change', () => { remember(); renderThread(); });
+  document.querySelectorAll('.top nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+  show('ask');
+}
+start().catch(() => { $('#hint').textContent = 'The Voice Lab server is not reachable. Start it with: python3 server.py'; });
+</script>
+</body>
+</html>

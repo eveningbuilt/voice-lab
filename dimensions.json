@@ -1,0 +1,23 @@
+[
+  {"id": "point", "name": "On point", "question": "Does it answer what I asked, early, without detours?",
+   "low": "Opens with throat-clearing, buries the answer, adds side topics, ends on a recap.",
+   "high": "The first sentence or two answer the question and everything after supports it."},
+  {"id": "length", "name": "Right length", "question": "Nothing I'd cut, and nothing I'd have to ask for?",
+   "low": "I'd delete half of it, or it is so thin I need a follow-up.",
+   "high": "Every sentence earns its place."},
+  {"id": "ease", "name": "Easy reading", "question": "Could I read it once and understand it, without rereading?",
+   "low": "Long noun-heavy sentences and unexplained jargon; I reread to parse.",
+   "high": "Plain words and sentences that flow when read aloud; I never stumble."},
+  {"id": "shape", "name": "Shape fits", "question": "Does the layout suit this content and help me find things?",
+   "low": "A wall of text for a many-part answer, or headings, bullets and bold forced onto two paragraphs' worth.",
+   "high": "Prose for reasoning, lists only for real steps or options, emphasis rare and meaningful."},
+  {"id": "voice", "name": "Voice fit", "question": "Does the tone suit me and this question?",
+   "low": "Stiff, salesy, gushing, over-hedged, or chummy where it should be serious.",
+   "high": "A knowledgeable person talking to me at the right level, confident without hype."},
+  {"id": "human", "name": "Sounds human", "question": "If I didn't know, would I guess a person wrote this?",
+   "low": "Obvious tells: stock words, \"it's not X, it's Y\", lists of three, dashes everywhere, a tidy upbeat last line.",
+   "high": "No tells I can spot; specific, concrete, varied rhythm."},
+  {"id": "keep", "name": "Keep it", "question": "Would I want my answers written this way from now on?",
+   "low": "I'd rewrite it before using it.",
+   "high": "I'd use it as it is."}
+]

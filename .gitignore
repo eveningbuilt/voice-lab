@@ -1,0 +1,6 @@
+# your own questions, answers and ratings
+data/
+# your personal baseline, which points at files only you have
+styles/01-my-current-rules.md
+__pycache__/
+.DS_Store
