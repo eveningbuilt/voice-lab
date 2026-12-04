@@ -13,7 +13,7 @@ It runs on your own computer. Every answer is written by Claude Code under your 
 ## Start it
 
 ```
-git clone https://github.com/couchbuilt/voice-lab.git
+git clone https://github.com/eveningbuilt/voice-lab.git
 cd voice-lab
 python3 server.py
 ```
