@@ -198,12 +198,42 @@ def list_projects():
     return sorted(names, key=str.lower)
 
 
+NOTES_LIMIT = 60000   # characters of project notes passed along; the rest can still be read on request
+
+
+def project_notes(project):
+    """The project's own CLAUDE.md and rules, read as plain text.
+
+    Only files that really live inside the project folder are read, so a link planted in a
+    folder somebody else wrote cannot pull in a file from elsewhere on this machine.
+    """
+    folder = os.path.realpath(os.path.join(PROJECTS_ROOT, project))
+    paths = [os.path.join(folder, "CLAUDE.md"), os.path.join(folder, ".claude", "CLAUDE.md")]
+    rules = os.path.join(folder, ".claude", "rules")
+    if os.path.isdir(rules):
+        paths += sorted(os.path.join(rules, n) for n in os.listdir(rules) if n.endswith(".md"))
+    parts, room = [], NOTES_LIMIT
+    for path in paths:
+        real = os.path.realpath(path)
+        if room <= 0 or not real.startswith(folder + os.sep) or not os.path.isfile(real):
+            continue
+        with open(real, encoding="utf-8", errors="replace") as fh:
+            text = fh.read().strip()
+        if text:
+            parts.append(f"File: {os.path.relpath(path, folder)}\n\n{text[:room]}")
+            room -= len(text)
+    return "\n\n".join(parts)
+
+
 def build_prompt(style, project, length, reader):
     """The whole system prompt for one answer: pieces of the frame, with the style in the middle."""
     frame = {p["title"]: p["text"] for p in load_frame()}
     parts = [frame.get("Every answer", "")]
     if project:
         parts.append(frame.get("When a project is picked", "").replace("{project}", project))
+        notes = project_notes(project)
+        if notes:
+            parts.append(frame.get("Before the project's notes", "") + "\n\n<project-notes>\n" + notes + "\n</project-notes>")
     if style["text"]:
         parts.append(frame.get("Before the style", "") + "\n\n<writing-style>\n" + style["text"] + "\n</writing-style>")
     if LENGTHS.get(length):
@@ -313,7 +343,10 @@ class Handler(BaseHTTPRequestHandler):
             style = next((s for s in load_styles() if s["id"] == body.get("style")), None)
             if not style:
                 return self.send_json({"error": "No such style."}, 400)
-            self.send_json({"prompt": build_prompt(style, str(body.get("project", "")), str(body.get("length", "")), str(body.get("reader", "")))})
+            project = str(body.get("project", ""))
+            if project and project not in list_projects():
+                return self.send_json({"error": f"No project folder named {project}."}, 400)
+            self.send_json({"prompt": build_prompt(style, project, str(body.get("length", "")), str(body.get("reader", "")))})
         else:
             self.send_json({"error": "Nothing here."}, 404)
 
@@ -336,11 +369,13 @@ class Handler(BaseHTTPRequestHandler):
         if project and project not in list_projects():
             return self.send_json({"error": f"No project folder named {project}."}, 400)
 
+        scratch = None
         if project:
             cwd, tools = os.path.join(PROJECTS_ROOT, project), "Read,Glob,Grep"
         else:
-            cwd, tools = os.path.join(tempfile.gettempdir(), "voice-lab-no-project"), ""
-            os.makedirs(cwd, exist_ok=True)
+            # a general question runs in a fresh, private, empty folder that is removed afterwards
+            scratch = tempfile.mkdtemp(prefix="voice-lab-")
+            cwd, tools = scratch, ""
         prompt = build_prompt(style, project, length, reader)
         os.makedirs(VERSIONS, exist_ok=True)
         version = os.path.join(VERSIONS, style["hash"] + ".txt")
@@ -350,7 +385,10 @@ class Handler(BaseHTTPRequestHandler):
         cmd = [CLAUDE, "-p", "--model", model,
                "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                "--no-session-persistence",          # nothing carries over between answers
-               "--setting-sources", "project",      # leaves user-level settings, rules and plugins out
+               # No settings files at all, the project's included: a settings file can name commands
+               # to run, and the folder asked about may be one somebody else wrote. This also stops
+               # Claude Code loading the project's CLAUDE.md, so project_notes() passes it in as text.
+               "--setting-sources", "",
                "--settings", json.dumps(SESSION_SETTINGS),
                "--strict-mcp-config", "--disable-slash-commands",
                "--permission-prompts", "none",      # anything beyond the read-only tools is refused
@@ -428,6 +466,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if proc.poll() is None:
                 proc.kill()
+            if scratch:
+                shutil.rmtree(scratch, ignore_errors=True)
 
 
 def main():

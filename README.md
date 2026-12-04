@@ -44,7 +44,8 @@ With a project picked, Claude Code runs inside that folder and can read its file
 
 - A fresh Claude Code session starts, so one answer never colours the next.
 - Your own user-level instructions (`~/.claude/CLAUDE.md`, `~/.claude/rules`), auto-memory, hooks, plugins and connectors are left out. The style under test is the only writing guidance in the session.
-- The project's own `CLAUDE.md` and rules still load, so answers know the project.
+- The project's own `CLAUDE.md` and the files in `.claude/rules` are passed along as reference text, so answers know the project.
+- The project's settings files are not loaded. A settings file can name commands to run, so a folder you did not write yourself cannot make this tool run anything.
 - The answer counts against your Claude plan like any other Claude Code use. The Model menu picks which model writes it.
 
 ## The styles
