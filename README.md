@@ -134,7 +134,12 @@ Then load it once:
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.voice-lab.server.plist
 ```
 
-After changing `server.py`, restart it with `launchctl kickstart -k gui/$(id -u)/com.voice-lab.server`. The `PATH` line must include the folder where `claude` is installed.
+After changing `server.py`, restart it with `launchctl kickstart -k gui/$(id -u)/com.voice-lab.server`. The `PATH` line must include the folder where `claude` is installed; without it, every question ends on an error saying Voice Lab could not start `claude`. `kickstart -k` keeps the `PATH` the agent was loaded with, so after changing the `PATH` line, load the agent again:
+
+```
+launchctl bootout gui/$(id -u)/com.voice-lab.server
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.voice-lab.server.plist
+```
 
 ## Your data
 

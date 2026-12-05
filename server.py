@@ -405,10 +405,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
         started = datetime.datetime.now()
-        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        proc = None
         result, meter, noise, wrote_text, thinking = None, {}, [], False, False
         try:
+            try:
+                proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+            except FileNotFoundError:
+                # the 200 is already sent, so the page hears why in the stream, not as a status
+                # Voice Lab reads its PATH once, when it starts, so a changed PATH needs a restart
+                return self.event("error", {"message": "Voice Lab could not start the claude command. "
+                                            "Install Claude Code, or add the folder where claude is "
+                                            "installed to the PATH Voice Lab runs with, then restart "
+                                            "Voice Lab."})
             proc.stdin.write(question)
             proc.stdin.close()
             for line in proc.stdout:
@@ -464,7 +473,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass  # the page stopped listening: the answer is abandoned
         finally:
-            if proc.poll() is None:
+            if proc and proc.poll() is None:
                 proc.kill()
             if scratch:
                 shutil.rmtree(scratch, ignore_errors=True)

@@ -225,6 +225,39 @@ class Guards(unittest.TestCase):
                 self.assertEqual(os.path.dirname(cwd), tempfile.gettempdir())
                 self.assertTrue(os.path.basename(cwd).startswith("voice-lab-"))
 
+    def test_missing_claude_is_named_and_leaves_no_scratch_folder(self):
+        def no_claude(cmd, **kwargs):
+            # what Popen raises when the command is not on the server's PATH
+            raise FileNotFoundError(2, "No such file or directory", cmd[0])
+
+        made = []
+
+        def mkdtemp(**kwargs):
+            made.append(real_mkdtemp(**kwargs))
+            return made[-1]
+
+        real_mkdtemp = tempfile.mkdtemp
+        for project in ("", "planted"):
+            with self.subTest(project=project):
+                made.clear()
+                with self.sandbox(), mock.patch.object(server.subprocess, "Popen", no_claude), \
+                        mock.patch.object(server.tempfile, "mkdtemp", mkdtemp):
+                    conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+                    try:
+                        conn.request("POST", "/api/ask", json.dumps(
+                            {"question": "q", "style": "00-no-style-rules", "project": project}),
+                            {"Host": self.host, "Content-Type": "application/json"})
+                        stream = conn.getresponse().read().decode("utf-8")
+                    finally:
+                        conn.close()
+                self.assertIn("event: error", stream)
+                self.assertIn("Claude Code", stream)
+                self.assertIn("PATH", stream)
+                self.assertIn("restart", stream)
+                self.assertEqual(len(made), 0 if project else 1)
+                for folder in made:
+                    self.assertFalse(os.path.exists(folder), folder)
+
     def test_project_notes_stay_inside_the_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             outside = os.path.join(tmp, "outside.md")
