@@ -144,10 +144,16 @@ Questions, answers and ratings are kept as plain text in `data/` inside this fol
 
 `research/00-summary.md` is the short version: what marks text as AI-written, what measurably changes a model's style, and where each style comes from. The six files next to it hold the sources.
 
+## Check the guards
+
+`test_server.py` checks these guards: the server listens on 127.0.0.1 only, and refuses a request that names another address, that carries another website's address as its origin, or that writes without JSON. Each answer's session loads no settings file, is denied the files that usually hold secrets, can only read, and gets a project's notes only from inside the project's folder. Claude Code is not started, and nothing is written outside a temporary folder. From this folder:
+
+```
+python3 test_server.py
+```
+
 ## Other people's work and licence
 
 Voice Lab is released under the MIT licence: see `LICENSE`.
 
 Five styles reproduce instruction sets that other authors published under open licences, word for word: Humanizer, Stop Slop, No AI Slop, Caveman and AI tropes to avoid. Each stays under its author's licence. `THIRD-PARTY-NOTICES.md` lists the authors, sources and licences, and the licence texts are in `licenses/`.
-
-This line is a test
